@@ -64,8 +64,14 @@ func compareGoldenLines(expected *os.File, actual []byte) error {
 			return fmt.Errorf("line %d: expected more lines in actual content", lineNum)
 		}
 
-		if err := matchGoldenLine(expected.Name(), lineNum, expectedScanner.Text(), actualScanner.Text()); err != nil {
-			return err
+		expectedLine := strings.TrimSpace(expectedScanner.Text())
+		actualLine := strings.TrimSpace(actualScanner.Text())
+		pattern, err := regexp.Compile(expectedLine + "$")
+		if err != nil {
+			return fmt.Errorf("invalid regex on line %d in golden file %s: %w", lineNum, expected.Name(), err)
+		}
+		if !pattern.MatchString(actualLine) {
+			return fmt.Errorf("line %d does not match: expected pattern '%s', got '%s'", lineNum, expectedLine, actualLine)
 		}
 
 		lineNum++
@@ -75,6 +81,10 @@ func compareGoldenLines(expected *os.File, actual []byte) error {
 		return fmt.Errorf("error reading golden file %s: %w", expected.Name(), err)
 	}
 
+	return checkRemainingActual(actualScanner, lineNum)
+}
+
+func checkRemainingActual(actualScanner *bufio.Scanner, lineNum int) error {
 	// Check if there are extra lines in the actual content
 	if actualScanner.Scan() {
 		return fmt.Errorf("unexpected additional content after line %d in actual content", lineNum)
@@ -84,19 +94,6 @@ func compareGoldenLines(expected *os.File, actual []byte) error {
 		return fmt.Errorf("error reading actual content: %w", err)
 	}
 
-	return nil
-}
-
-func matchGoldenLine(filename string, lineNum int, expectedLine, actualLine string) error {
-	expectedLine = strings.TrimSpace(expectedLine)
-	actualLine = strings.TrimSpace(actualLine)
-	pattern, err := regexp.Compile(expectedLine + "$")
-	if err != nil {
-		return fmt.Errorf("invalid regex on line %d in golden file %s: %w", lineNum, filename, err)
-	}
-	if !pattern.MatchString(actualLine) {
-		return fmt.Errorf("line %d does not match: expected pattern '%s', got '%s'", lineNum, expectedLine, actualLine)
-	}
 	return nil
 }
 
